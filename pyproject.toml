@@ -1,3 +1,13 @@
+[project]
+name = "BearingsRUL"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+    "torch==2.7.1",
+    "torchaudio==2.7.1",
+    "torchvision==0.22.1",
+]
+
 [tool.pytest.ini_options]
 addopts = [
   "--color=yes",
@@ -15,6 +25,10 @@ markers = [
 ]
 minversion = "6.0"
 testpaths = "tests/"
+
+[[tool.uv.index]]
+url = "https://download.pytorch.org/whl/cu118"
+default = true
 
 [tool.coverage.report]
 exclude_lines = [
