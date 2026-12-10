@@ -3,6 +3,12 @@ name = "BearingsRUL"
 version = "0.1.0"
 requires-python = ">=3.10"
 dependencies = [
+    "ipykernel>=7.3.0",
+    "lightning>=2.6.6",
+    "litdata>=0.2.77",
+    "pandas>=2.3.3",
+    "scipy>=1.15.3",
+    "seaborn>=0.13.2",
     "torch==2.7.1",
     "torchaudio==2.7.1",
     "torchvision==0.22.1",
@@ -27,8 +33,14 @@ minversion = "6.0"
 testpaths = "tests/"
 
 [[tool.uv.index]]
+name = "pytorch"
 url = "https://download.pytorch.org/whl/cu118"
-default = true
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch" }
+torchvision = { index = "pytorch" }
+torchaudio = { index = "pytorch" }
 
 [tool.coverage.report]
 exclude_lines = [
