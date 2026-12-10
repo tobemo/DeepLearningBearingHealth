@@ -24,7 +24,7 @@ class DeepForest(nn.Module):
     Example:
         >>> backbone = DeepForest(input_dim=15)
         >>> backbone(torch.randn(1024, 15)).shape
-        torch.Size([1024, 64])
+        torch.Size([1024, 128, 1])
     """
 
     def __init__(
@@ -42,8 +42,8 @@ class DeepForest(nn.Module):
         :param num_trees: The number of trees in the forest. Defaults to ``128``.
         :param depth: The number of binary splits per tree. Defaults to ``5``.
         :param tree_dim: The number of response channels per tree. Defaults to ``1``.
-        :param flatten_output: If ``False`` (default), returns ``[..., num_trees * tree_dim]``;
-            otherwise returns ``[..., num_trees, tree_dim]``.
+        :param flatten_output: If ``False`` (default), returns ``[..., num_trees, tree_dim]``;
+            if ``True``, returns ``[..., num_trees * tree_dim]``.
         :param odst_kwargs: Forwarded to :class:`ODST`, e.g. ``choice_function``,
             ``bin_function``, ``threshold_init_beta`` or ``threshold_init_cutoff``.
         """
