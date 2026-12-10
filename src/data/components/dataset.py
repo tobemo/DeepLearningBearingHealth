@@ -16,27 +16,6 @@ SAMPLING_RATE_HZ = 20_000  # IMS accelerometer sampling frequency
 ROOT = Path('storage/IMS')
 assert ROOT.exists()
 
-FOLDS = {
-    0: {
-        'train': ['1st_test', '2nd_test'],
-        'test': ['4th_test'],  # file name structure is odd
-    },
-    1: {
-        'train': ['2nd_test', '4th_test'],
-        'test': ['1st_test']
-    },
-    2: {
-        'train': ['1st_test', '4th_test'],
-        'test': ['2nd_test']
-    }
-}
-FAILED_BEARINGS = {
-    '1st_test': [2, 3],
-    '2nd_test': [0],
-    '4th_test': [2],
-}
-
-
 HORIZONS = [1, 5, 10]  # days
 
 
