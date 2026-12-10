@@ -83,6 +83,15 @@ def train(cfg: DictConfig) -> Tuple[Dict[str, Any], Dict[str, Any]]:
         log_hyperparameters(object_dict)
 
     if cfg.get("train"):
+        if hasattr(model, "initialize_backbone"):
+            log.info("Initializing forest backbone on real training data...")
+            datamodule.setup(stage="fit")
+            init_features = getattr(datamodule, "X_train", None)
+            if init_features is not None:
+                model.initialize_backbone(
+                    init_features[: cfg.get("forest_init_samples", 1000)]
+                )
+
         log.info("Starting training!")
         trainer.fit(model=model, datamodule=datamodule, ckpt_path=cfg.get("ckpt_path"))
 

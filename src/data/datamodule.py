@@ -6,6 +6,7 @@ train/test split cannot be changed after the datamodule has been created.
 """
 from typing import Any, Dict, List, Optional
 
+import torch
 from lightning import LightningDataModule
 from torch.utils.data import ConcatDataset, DataLoader, Dataset
 
@@ -78,6 +79,18 @@ class BearingDataModule(LightningDataModule):
     def horizons(self) -> List[int]:
         """Get the prediction horizons (in days) exposed by each sample."""
         return list(HORIZONS)
+
+    @property
+    def X_train(self) -> torch.Tensor:
+        """Stack the raw feature tensors of all datasets in the training split."""
+        if self.data_train is None:
+            raise RuntimeError("Call setup() before accessing X_train.")
+        datasets = (
+            self.data_train.datasets
+            if isinstance(self.data_train, ConcatDataset)
+            else [self.data_train]
+        )
+        return torch.cat([ds.X for ds in datasets])
 
     def _build_dataset(self, test_ids: List[str]) -> Dataset:
         """Build a dataset over the failed bearings of the given IMS test directories."""
