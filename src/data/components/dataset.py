@@ -132,6 +132,26 @@ def get_features(test_id: str, bearing_id: int) -> pd.DataFrame:
 
 
 class BearingDataset(Dataset):
+    @staticmethod
+    def datetime_to_int(index: pd.DatetimeIndex) -> pd.Index:
+        return index.astype("int64")
+
+    @staticmethod
+    def int_to_datetime(index: pd.Index | np.ndarray | torch.Tensor) -> pd.DatetimeIndex:
+        _og_type = type(index)
+        if isinstance(index, torch.Tensor):
+            index = index.numpy()
+        if isinstance(index, np.ndarray):
+            index = pd.Index(index)
+        if not isinstance(index, pd.Index):
+            try:
+                index = pd.Index(index)
+            except Exception as e:
+                raise TypeError(
+                    f"Failed to convert index of type {_og_type} to pd.Index."
+                ) from e
+        return pd.to_datetime(index, unit="us")
+
     def __init__(self, test_id: str, bearing_id: int):
         super().__init__()
         assert 0 <= bearing_id <= 3
@@ -163,6 +183,9 @@ class BearingDataset(Dataset):
         targets = {k: v.loc[index_reference] for k, v in targets.items()}
         weights = {k: v.loc[index_reference] for k, v in weights.items()}
 
+        self.index = torch.from_numpy(
+            self.datetime_to_int(index_reference).to_numpy()
+        ).long()
         self.X = torch.from_numpy(df.to_numpy()).float()
         self.ys = {
             k: torch.from_numpy(v.to_numpy()).float()
@@ -178,9 +201,14 @@ class BearingDataset(Dataset):
 
     def __getitem__(self, index: int) -> dict[str, torch.Tensor]:
         ret = {
-            'X': self.X[index]
+            'X': self.X[index],
+            'id': self.index[index],
         }
         for horizon in HORIZONS:
             ret[f"y_{horizon}"] = self.ys[horizon][index]
             ret[f"w_{horizon}"] = self.ws[horizon][index]
         return ret
+
+    @property
+    def timestamp(self) -> pd.DatetimeIndex:
+        return self.int_to_datetime(self.index)
