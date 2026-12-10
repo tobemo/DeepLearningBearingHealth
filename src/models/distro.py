@@ -90,7 +90,7 @@ class BearingRULModule(LightningModule):
         :param x: A tensor of shape ``[batch_size, input_dim]``.
         :return: A tensor of predictions of shape ``[batch_size]``.
         """
-        features = self.backbone(x).flatten(1)
+        features = self.backbone(x)
         assert features.ndim == 3, f"{features.shape=}"  # expected [B, tree_dim, trees]
         Z = features.mean(dim=1)  # [B, 4]
         y = self.head(Z)

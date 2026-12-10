@@ -217,6 +217,11 @@ class SHASHHeadBase(BaseHead):
     def from_params(self, params: Tensor) -> SHASH:
         return shash_from_params(params, self.min_scale, self.min_tail)
 
+    def forward_params(self, z):
+        assert z.ndim == 2
+        assert z.shape[-1] == self.param_dim
+        return z
+
     def compute_loss(self, output: SHASH, target: Tensor) -> Tensor:
         return output.nll(target).mean()
 
