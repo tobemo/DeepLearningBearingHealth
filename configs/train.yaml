@@ -7,7 +7,7 @@ defaults:
   - data: bearing
   - model: bearing
   - callbacks: default
-  - logger: null # set logger here or use command line (e.g. `python train.py logger=tensorboard`)
+  - logger: mlflow # choose another with `logger=...`, disable with `~logger`
   - trainer: default
   - paths: default
   - extras: default

@@ -1,12 +1,19 @@
 # https://mlflow.org
+#
+# Runs are stored in a local sqlite database at `logs/mlflow.db`.
+# Launch the UI with `bash scripts/mlflow_ui.sh` (or `make mlflow-ui`).
 
 mlflow:
   _target_: lightning.pytorch.loggers.mlflow.MLFlowLogger
-  # experiment_name: ""
-  # run_name: ""
-  tracking_uri: ${paths.log_dir}/mlflow/mlruns # run `mlflow ui` command inside the `logs/mlflow/` dir to open the UI
-  tags: null
-  # save_dir: "./mlruns"
+  experiment_name: bearing_rul
+  run_name: ${now:%Y-%m-%d_%H-%M-%S}
+  tracking_uri: sqlite:///${paths.log_dir}/mlflow.db
+  tags:
+    task_name: ${task_name}
   prefix: ""
-  artifact_location: null
+  # keep checkpoints in the local Hydra run dir instead of MLflow artifacts
+  log_model: false
+  # "local" artifact store next to the tracking database; ignored by `log_model: false`
+  artifact_location: ${paths.log_dir}mlruns
+  # save_dir: "./mlruns"
   # run_id: ""
