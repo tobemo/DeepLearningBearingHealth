@@ -117,7 +117,9 @@ def get_features(test_id: str, bearing_id: int) -> pd.DataFrame:
     """Load relevant data and compute features."""
     root = ROOT / test_id
     assert root.exists(), f"Folder not found: {root}"
-    fps = list(root.glob('*'))
+    # Some IMS dumps nest the measurement files in a subfolder (e.g. 4th_test/txt).
+    fps = sorted(p for p in root.rglob('*') if p.is_file())
+    assert fps, f"No measurement files found in {root}"
 
     all_features = map(process_one_file, fps, [bearing_id] * len(fps))
     df = pd.concat(
