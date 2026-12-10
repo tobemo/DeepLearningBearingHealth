@@ -93,6 +93,14 @@ class SHASH(Distribution):
             validate_args=validate_args,
         )
 
+    def __getitem__(self, _slice):
+        return SHASH(
+            loc=self.loc[_slice],
+            scale=self.scale[_slice],
+            skew=self.skew[_slice],
+            tail=self.tail[_slice],
+        )
+
     def _standardize(self, value: Tensor) -> Tensor:
         return (value - self.loc) / self.scale
 
