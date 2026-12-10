@@ -28,3 +28,9 @@ test-full: ## Run all tests
 
 train: ## Train the model
 	python src/train.py
+
+fast-dev: ## Run one train/val/test batch without logging (debug=fdr)
+	python src/train.py debug=fdr
+
+mlflow-ui: ## Launch the MLflow UI (PORT=5000 by default)
+	bash scripts/mlflow_ui.sh $(or $(PORT),5000)
