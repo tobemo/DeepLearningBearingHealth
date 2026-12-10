@@ -82,6 +82,9 @@ class BearingRULModule(LightningModule):
         self.train_mae = MeanAbsoluteError()
         self.val_mae = MeanAbsoluteError()
 
+        self.mae_healthy = MeanAbsoluteError()
+        self.mae_faulty = MeanAbsoluteError()
+
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """Predict the selected target from a batch of features.
 
@@ -143,6 +146,14 @@ class BearingRULModule(LightningModule):
         self.val_mae(preds, target)
         self.log("val/loss", self.val_loss, on_step=False, on_epoch=True, prog_bar=True)
         self.log("val/mae", self.val_mae, on_step=False, on_epoch=True, prog_bar=True)
+
+        # log healthy vs faulty separately
+        is_faulty = batch[self.weight_key] != 0.2  #  ! HC
+        is_healthy = batch[self.weight_key] == 0.2  # ! HC
+        self.mae_faulty(preds[is_faulty], target[is_faulty])
+        self.mae_healthy(preds[is_healthy], target[is_healthy])
+        self.log("mae/faulty", self.mae_faulty, on_step=False, on_epoch=True)
+        self.log("mae/healthy", self.mae_healthy, on_step=False, on_epoch=True)
 
     def on_train_start(self) -> None:
         """Reset validation metrics so they do not include sanity-check batches."""
