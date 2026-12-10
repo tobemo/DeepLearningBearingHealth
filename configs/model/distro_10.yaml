@@ -1,0 +1,18 @@
+defaults:
+  - horizon_10
+
+_target_: src.models.distro.BearingRULModule
+
+# forest backbone (constructed inside the LightningModule)
+input_dim: 15
+num_trees: 128
+depth: 5
+
+# AdamW + CosineAnnealingLR
+lr: 0.001
+weight_decay: 0.0
+betas: [0.9, 0.999]
+eps: 1e-8
+eta_min: 0.0
+
+horizon: 10
