@@ -1,0 +1,21 @@
+defaults:
+  - horizon_10
+
+_target_: src.models.model.BearingRULModule
+
+# Huber loss transition point
+huber_delta: 1.0
+
+# forest backbone (constructed inside the LightningModule)
+input_dim: 15
+num_trees: 128
+depth: 5
+tree_dim: 1
+flatten_output: false
+
+# AdamW + CosineAnnealingLR
+lr: 0.001
+weight_decay: 0.0
+betas: [0.9, 0.999]
+eps: 1e-8
+eta_min: 0.0
