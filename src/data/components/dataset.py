@@ -2,6 +2,7 @@
 Each file is a 1-second set of measurements, taken at  20kHz.
 In general, a set of measurements is taken every 10 minutes.
 This file creates a dataset which takes per-measurement statistics to summarize the 1-second."""
+import os
 from pathlib import Path
 
 import numpy as np
@@ -17,6 +18,7 @@ ROOT = Path('storage/IMS')
 assert ROOT.exists()
 
 HORIZONS = [1, 5, 10]  # days
+SEED = os.getenv('SEED', 48)
 
 
 def aggregate(
@@ -131,6 +133,23 @@ def get_features(test_id: str, bearing_id: int) -> pd.DataFrame:
     return df
 
 
+def get_oversample_index(y: np.ndarray, seed: int = SEED) -> np.ndarray:
+    rng = np.random.default_rng(seed)
+    unique_vals, counts = np.unique(y, return_counts=True)
+    max_count = counts.max()
+    
+    indices = []
+    for val in unique_vals:
+        val_indices = np.where(y == val)[0]
+        # Keep original indices and randomly sample the difference
+        extra = rng.choice(val_indices, size=max_count - len(val_indices), replace=True)
+        indices.append(np.concatenate([val_indices, extra]))
+
+    oversample_idx = np.concatenate(indices)
+    rng.shuffle(oversample_idx)
+    return oversample_idx
+
+
 class BearingDataset(Dataset):
     @staticmethod
     def datetime_to_int(index: pd.DatetimeIndex) -> pd.Index:
@@ -152,7 +171,7 @@ class BearingDataset(Dataset):
                 ) from e
         return pd.to_datetime(index, unit="us")
 
-    def __init__(self, test_id: str, bearing_id: int):
+    def __init__(self, test_id: str, bearing_id: int, oversample: bool = False):
         super().__init__()
         assert 0 <= bearing_id <= 3
         df = get_features(test_id=test_id, bearing_id=bearing_id)
@@ -179,6 +198,16 @@ class BearingDataset(Dataset):
             index_reference = index_reference.intersection(_df.index)
         for _df in weights.values():
             index_reference = index_reference.intersection(_df.index)
+
+        if oversample:
+            # get as many near-failure samples as healthy ones
+            # by oversampling certain indices
+            # use weights as a proxy for faulty/healthy
+            weights = {k: v.loc[index_reference] for k, v in weights.items()}
+            non_uniform = np.stack(tuple(weights.values())).mean(axis=0)
+            uniform_idx = get_oversample_index(non_uniform)
+            index_reference = index_reference[uniform_idx]
+        
         df = df.loc[index_reference]
         targets = {k: v.loc[index_reference] for k, v in targets.items()}
         weights = {k: v.loc[index_reference] for k, v in weights.items()}
