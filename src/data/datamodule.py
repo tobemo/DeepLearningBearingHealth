@@ -50,6 +50,7 @@ class BearingDataModule(LightningDataModule):
     def __init__(
         self,
         fold: int = 0,
+        oversample: bool = False,
         batch_size: int = 1024,
         num_workers: int = 0,
         pin_memory: bool = True,
@@ -95,7 +96,7 @@ class BearingDataModule(LightningDataModule):
     def _build_dataset(self, test_ids: List[str]) -> Dataset:
         """Build a dataset over the failed bearings of the given IMS test directories."""
         datasets = [
-            BearingDataset(test_id=test_id, bearing_id=bearing_id)
+            BearingDataset(test_id=test_id, bearing_id=bearing_id, oversample=self.hparams.oversample)
             for test_id in test_ids
             for bearing_id in FAILED_BEARINGS[test_id]
         ]
