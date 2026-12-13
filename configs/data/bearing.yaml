@@ -1,5 +1,6 @@
 _target_: src.data.datamodule.BearingDataModule
 fold: 0
+oversample: False
 batch_size: 1024
 num_workers: 0
 pin_memory: False

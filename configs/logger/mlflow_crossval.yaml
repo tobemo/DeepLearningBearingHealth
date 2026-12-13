@@ -1,0 +1,21 @@
+# MLflow logger shared by the cross-validation study.
+#
+# Every run in this study lands in the `CrossVal` experiment so folds and heads
+# can be compared side by side. The default `mlflow` logger keeps writing to
+# `bearing_rul`.
+#
+# Run names come from `task_name`, which the experiment configs set to
+# `fold<N>_<head>` (for example `fold0_shash`).
+
+mlflow:
+  _target_: lightning.pytorch.loggers.mlflow.MLFlowLogger
+  experiment_name: CrossVal
+  run_name: ${task_name}
+  tracking_uri: sqlite:///${paths.log_dir}/mlflow.db
+  tags:
+    task_name: ${task_name}
+  prefix: ""
+  # keep checkpoints in the local Hydra run dir instead of MLflow artifacts
+  log_model: false
+  # "local" artifact store next to the tracking database; ignored by `log_model: false`
+  artifact_location: ${paths.log_dir}mlruns

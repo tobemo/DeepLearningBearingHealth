@@ -1,0 +1,28 @@
+# @package _global_
+
+# Cross-validation, fold 0, SHASH distribution head.
+# Run: python -m src.train experiment=fold0_shash
+
+defaults:
+  - override /model: distro_10
+  - override /logger: mlflow_crossval
+
+task_name: fold0_shash
+
+tags: ["crossval", "shash", "fold0"]
+
+trainer:
+  max_epochs: 64
+
+data:
+  fold: 0
+  oversample: True
+
+logger:
+  mlflow:
+    tags:
+      fold: "0"
+      head: shash
+      output: distribution
+      model: distro_10
+      oversample: "true"

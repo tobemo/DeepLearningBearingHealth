@@ -1,0 +1,28 @@
+# @package _global_
+
+# Cross-validation, fold 0, Huber point-regression head.
+# Run: python -m src.train experiment=fold0_huber
+
+defaults:
+  - override /model: bearing
+  - override /logger: mlflow_crossval
+
+task_name: fold0_huber
+
+tags: ["crossval", "huber", "fold0"]
+
+trainer:
+  max_epochs: 64
+
+data:
+  fold: 0
+  oversample: True
+
+logger:
+  mlflow:
+    tags:
+      fold: "0"
+      head: huber
+      output: point
+      model: bearing
+      oversample: "true"
