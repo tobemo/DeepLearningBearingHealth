@@ -1,4 +1,5 @@
-from typing import Any, Dict, List, Optional, Tuple
+"""Hydra training entry point for the bearing models."""
+from typing import Any, Dict, List, Tuple
 
 import hydra
 import lightning as L
@@ -96,11 +97,10 @@ def train(cfg: DictConfig) -> Tuple[Dict[str, Any], Dict[str, Any]]:
 
 
 @hydra.main(version_base="1.3", config_path="../configs", config_name="train.yaml")
-def main(cfg: DictConfig) -> Optional[float]:
+def main(cfg: DictConfig) -> None:
     """Main entry point for training.
 
     :param cfg: DictConfig configuration composed by Hydra.
-    :return: Optional[float] with optimized metric value.
     """
     # apply extra utilities
     # (e.g. ask for tags if none are provided in cfg, print cfg tree, etc.)

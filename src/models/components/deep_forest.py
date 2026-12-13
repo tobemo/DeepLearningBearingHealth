@@ -1,8 +1,9 @@
 """Deep-forest backbone built on a single NODE ``ODST`` layer.
 
 The component intentionally stops at the feature-extraction stage: it maps a batch
-of tabular features to the (flattened) responses of a forest of oblivious trees.
-Configurable prediction heads belong to the LightningModule, not here.
+of tabular features to the responses of a forest of oblivious trees
+(``[..., num_trees, tree_dim]`` by default). Configurable prediction heads belong
+to the LightningModule, not here.
 """
 import torch
 import torch.nn as nn
@@ -65,7 +66,7 @@ class DeepForest(nn.Module):
 
     @property
     def output_dim(self) -> int:
-        """The number of features produced by the forest (flattened)."""
+        """The number of response values produced by the forest (``num_trees * tree_dim``)."""
         return self.odst.num_trees * self.odst.tree_dim
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:

@@ -1,13 +1,13 @@
-"""`LightningModule` for bearing remaining-useful-life regression.
+"""`LightningModule` that predicts a SHASH distribution for one bearing target.
 
-The heavy lifting is done by the deep-forest backbone. For now the module supports
-a single prediction target chosen by `horizon`; the prediction is a parameter-free
-mean aggregation of the forest outputs.
+A `DeepForest` backbone produces four unconstrained parameters per tree. Those
+responses are averaged over trees and mapped to a `SHASH` distribution, which is
+trained by negative log-likelihood on the selected horizon. The reported point
+estimate is the distribution location ``shash.loc``.
 """
 from typing import Any, Dict, Tuple
 
 import torch
-import torch.nn.functional as F
 from lightning import LightningModule
 from torchmetrics import MeanAbsoluteError, MeanMetric
 
@@ -16,12 +16,15 @@ from src.models.components.shash import SHASH, SHASHHeadBase
 
 
 class BearingRULModule(LightningModule):
-    """A `LightningModule` for one bearing RUL target on top of a `DeepForest`.
+    """A `LightningModule` for one bearing target on top of a `DeepForest`.
 
     The dataset exposes, per horizon, a target ``y_<horizon>`` and a per-sample
     weight ``w_<horizon>``. Only the selected horizon is trained here. The
-    prediction is the mean of the forest responses, and the loss is a weighted
-    Huber loss.
+    backbone outputs four channels per tree (``loc``, ``scale``, ``skew`` and
+    ``tail``); these are averaged over trees and mapped to a
+    :class:`~src.models.components.shash.SHASH` distribution. Training minimises
+    the SHASH negative log-likelihood. The weight is not used by the loss; it
+    only splits healthy and faulty samples for the validation MAE metrics.
 
     The backbone is constructed internally from the constructor arguments, so no
     pre-built module needs to be passed in.
@@ -45,17 +48,18 @@ class BearingRULModule(LightningModule):
         :param input_dim: The number of input features per sample.
         :param horizon: The dataset horizon (days) to predict. Selects
             ``y_<horizon>`` and ``w_<horizon>`` from each batch.
-        :param num_trees: The number of trees in the forest backbone.
-        :param depth: The number of binary splits per tree.
-        :param tree_dim: The number of response channels per tree.
-        :param flatten_output: Whether the backbone flattens its tree outputs.
-        :param huber_delta: The transition point of the Huber loss. Defaults to ``1.0``.
+        :param num_trees: The number of trees in the forest backbone. Defaults to ``128``.
+        :param depth: The number of binary splits per tree. Defaults to ``5``.
         :param lr: The AdamW learning rate. Defaults to ``1e-3``.
         :param weight_decay: The AdamW weight decay. Defaults to ``0.0``.
         :param betas: The AdamW beta coefficients. Defaults to ``(0.9, 0.999)``.
         :param eps: The AdamW epsilon. Defaults to ``1e-8``.
         :param eta_min: The minimum learning rate of the cosine schedule. Defaults to ``0.0``.
         :param odst_kwargs: Forwarded to the forest backbone (and through it to ODST).
+
+        The backbone always produces four response channels per tree, one for
+        each SHASH parameter; ``tree_dim`` and ``flatten_output`` are not
+        configurable.
         """
         super().__init__()
         self.save_hyperparameters(logger=False)
@@ -85,10 +89,10 @@ class BearingRULModule(LightningModule):
         self.mae_faulty = MeanAbsoluteError()
 
     def forward(self, x: torch.Tensor) -> SHASH:
-        """Predict the selected target from a batch of features.
+        """Map a batch of features to a SHASH distribution.
 
         :param x: A tensor of shape ``[batch_size, input_dim]``.
-        :return: A tensor of predictions of shape ``[batch_size]``.
+        :return: A SHASH distribution with batch shape ``[batch_size]``.
         """
         features = self.backbone(x)
         assert features.ndim == 3, f"{features.shape=}"  # expected [B, tree_dim, trees]
@@ -111,13 +115,14 @@ class BearingRULModule(LightningModule):
     def model_step(
         self, batch: Dict[str, torch.Tensor]
     ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        """Compute the weighted Huber loss and predictions for one batch.
+        """Compute the SHASH negative log-likelihood and predictions for one batch.
 
-        :param batch: A batch dict containing ``X``, the selected target and weight.
-        :return: A tuple of ``(loss, predictions, targets)``.
+        :param batch: A batch dict containing ``X`` and the selected target. The
+            matching weight is not used by the loss.
+        :return: A tuple of ``(loss, predictions, targets)``. Predictions are
+            taken from ``shash.loc``.
         """
         target = batch[self.target_key]
-        weight = batch[self.weight_key]
         shash = self.forward(batch["X"])
         loss = self.head.compute_loss(shash, target=target)
 
@@ -145,7 +150,8 @@ class BearingRULModule(LightningModule):
         self.log("val/mae", self.val_mae, on_step=False, on_epoch=True, prog_bar=True)
 
         # log healthy vs faulty separately
-        is_faulty = batch[self.weight_key] != 0.2  #  ! HC
+        # ! HC: the dataset hard-codes the healthy weight as 0.2
+        is_faulty = batch[self.weight_key] != 0.2  # ! HC
         is_healthy = batch[self.weight_key] == 0.2  # ! HC
         self.mae_faulty(preds[is_faulty], target[is_faulty])
         self.mae_healthy(preds[is_healthy], target[is_healthy])
@@ -159,8 +165,8 @@ class BearingRULModule(LightningModule):
 
     def predict_step(
         self, batch: Dict[str, torch.Tensor], batch_idx: int, dataloader_idx: int = 0
-    ) -> torch.Tensor:
-        """Predict the selected target for a batch."""
+    ) -> SHASH:
+        """Return the predicted SHASH distribution for a batch."""
         return self.forward(batch["X"])
 
     def configure_optimizers(self) -> Dict[str, Any]:

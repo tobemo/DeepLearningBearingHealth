@@ -1,7 +1,11 @@
-"""Dataset is a collection of files.
-Each file is a 1-second set of measurements, taken at  20kHz.
-In general, a set of measurements is taken every 10 minutes.
-This file creates a dataset which takes per-measurement statistics to summarize the 1-second."""
+"""IMS bearing feature extraction, target construction, and a `torch` dataset.
+
+Each raw IMS file is a 1-second snapshot sampled at 20 kHz, usually recorded
+every 10 minutes. :func:`aggregate` reduces one snapshot to a row of time- and
+frequency-domain features, and :class:`BearingDataset` turns a run-to-failure
+series into features ``X``, per-horizon targets ``y_<horizon>`` and weights
+``w_<horizon>``.
+"""
 import os
 from pathlib import Path
 
@@ -25,7 +29,12 @@ def aggregate(
     df: pd.Series,
     fs: int = SAMPLING_RATE_HZ,
 ) -> pd.Series:
-    """Compute time- and frequency-domain vibration features for a single window DataFrame."""
+    """Compute time- and frequency-domain vibration features for one snapshot.
+
+    :param df: Raw accelerometer samples from a single 1-second window.
+    :param fs: Sampling frequency in hertz. Defaults to :data:`SAMPLING_RATE_HZ`.
+    :return: A series with one value per extracted feature.
+    """
     features: dict[str, float] = {}
     n_samples = len(df)
 
@@ -93,6 +102,7 @@ def aggregate(
 
 
 def read_one_file(fp: Path) -> pd.DataFrame:
+    """Read one tab-separated IMS measurement file as a raw DataFrame."""
     assert isinstance(fp, Path)
     df = pd.read_csv(
         fp,
@@ -102,10 +112,13 @@ def read_one_file(fp: Path) -> pd.DataFrame:
     return df
 
 
-def process_one_file(fp: Path, bearing_id: int) -> dict[str, pd.DataFrame]:
-    """Read one measurement file, extract one specific bearing, and compute features.
-    Returns a dict with the key being the timestamp at which the measurement was taken,
-    the value being the features derived from said measurement."""
+def process_one_file(fp: Path, bearing_id: int) -> dict[pd.Timestamp, pd.Series]:
+    """Read one measurement file, extract one bearing, and compute its features.
+
+    :param fp: Path to a raw IMS measurement file.
+    :param bearing_id: Column index of the bearing to extract.
+    :return: A one-entry mapping from the measurement timestamp to its features.
+    """
     assert isinstance(fp, Path)
     df = read_one_file(fp)
     df = df[bearing_id]
@@ -116,7 +129,12 @@ def process_one_file(fp: Path, bearing_id: int) -> dict[str, pd.DataFrame]:
 
 
 def get_features(test_id: str, bearing_id: int) -> pd.DataFrame:
-    """Load relevant data and compute features."""
+    """Build a time-indexed feature frame for one bearing of an IMS test run.
+
+    :param test_id: IMS test directory name, e.g. ``"1st_test"``.
+    :param bearing_id: Column index of the bearing within each measurement file.
+    :return: A DataFrame indexed by timestamp with one column per feature.
+    """
     root = ROOT / test_id
     assert root.exists(), f"Folder not found: {root}"
     # Some IMS dumps nest the measurement files in a subfolder (e.g. 4th_test/txt).
@@ -134,6 +152,16 @@ def get_features(test_id: str, bearing_id: int) -> pd.DataFrame:
 
 
 def get_oversample_index(y: np.ndarray, seed: int = SEED) -> np.ndarray:
+    """Return indices that balance every distinct value of ``y`` to the largest class.
+
+    Each unique value is kept in full and padded with random draws (with
+    replacement) until it matches the count of the largest class. The
+    concatenated result is shuffled.
+
+    :param y: Per-sample class proxy, e.g. the mean weight across horizons.
+    :param seed: Random seed for the draws and the shuffle. Defaults to :data:`SEED`.
+    :return: Array of indices into ``y``, with repeats.
+    """
     rng = np.random.default_rng(seed)
     unique_vals, counts = np.unique(y, return_counts=True)
     max_count = counts.max()
@@ -151,12 +179,32 @@ def get_oversample_index(y: np.ndarray, seed: int = SEED) -> np.ndarray:
 
 
 class BearingDataset(Dataset):
+    """One bearing's run-to-failure series as a supervised dataset.
+
+    Each sample is one feature row. For every horizon ``H`` in :data:`HORIZONS`
+    the dataset exposes:
+
+    * ``y_H = 1 - min(TTF, H) / H``, a score that reaches ``1`` at failure and is
+      censored to ``0`` once more than ``H`` days remain. ``TTF`` is measured
+      from the last timestamp in the run, which is assumed to be the failure
+      time.
+    * ``w_H = 1.0`` when the sample is within ``H`` days of failure
+      (``y_H > 0``) and ``0.2`` otherwise.
+
+    :meth:`__getitem__` returns ``X``, ``id``, and ``y_H``/``w_H`` for all
+    horizons. With ``oversample=True``, samples are repeated so that each
+    distinct weight value (healthy or near-failure) has the same count as the
+    largest class.
+    """
+
     @staticmethod
     def datetime_to_int(index: pd.DatetimeIndex) -> pd.Index:
+        """Encode a ``DatetimeIndex`` as int64 microseconds since the Unix epoch."""
         return index.astype("int64")
 
     @staticmethod
     def int_to_datetime(index: pd.Index | np.ndarray | torch.Tensor) -> pd.DatetimeIndex:
+        """Decode int64 microseconds since the Unix epoch back to a ``DatetimeIndex``."""
         _og_type = type(index)
         if isinstance(index, torch.Tensor):
             index = index.numpy()
@@ -172,6 +220,13 @@ class BearingDataset(Dataset):
         return pd.to_datetime(index, unit="us")
 
     def __init__(self, test_id: str, bearing_id: int, oversample: bool = False):
+        """Load one bearing and build its features, targets, and weights.
+
+        :param test_id: IMS test directory name, e.g. ``"1st_test"``.
+        :param bearing_id: Column index of the bearing within each measurement file.
+        :param oversample: Whether to repeat samples so that healthy and
+            near-failure rows are balanced. Defaults to ``False``.
+        """
         super().__init__()
         assert 0 <= bearing_id <= 3
         df = get_features(test_id=test_id, bearing_id=bearing_id)
@@ -226,9 +281,11 @@ class BearingDataset(Dataset):
         }
 
     def __len__(self) -> int:
+        """Return the number of samples."""
         return self.X.shape[0]
 
     def __getitem__(self, index: int) -> dict[str, torch.Tensor]:
+        """Return one sample as ``X``, ``id``, and per-horizon targets/weights."""
         ret = {
             'X': self.X[index],
             'id': self.index[index],
@@ -240,4 +297,5 @@ class BearingDataset(Dataset):
 
     @property
     def timestamp(self) -> pd.DatetimeIndex:
+        """Timestamps of the samples as a ``DatetimeIndex``."""
         return self.int_to_datetime(self.index)
