@@ -14,7 +14,7 @@ dependencies = [
     "rootutils>=1.0.7",
     "scipy>=1.15.3",
     "seaborn>=0.13.2",
-    "torch==2.7.1",
+    "torch==2.14.1",
     "torchaudio==2.7.1",
     "torchvision==0.22.1",
 ]
