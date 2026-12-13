@@ -20,11 +20,13 @@ The fitted distribution can be reduced to a point estimate (center point) or que
 
 ![Early vs late distribution](assets/comparison.png)
 
-*Fitted distributions early and late in a run.*
+*For this distribution fitted using a horizon of 10 days we can say:*
 - healthy forecast is closer to 0
 - faulty forecast is near 1
 - healthy forecast is wider, meaning more uncertain
 - faulty forecast is narrower, meaning more certain
+- healthy bearing has a 75% chance failure is at least 6 days away (0.4 of 10 days)
+- faulty bearing has a 25% chance it will not yet reach failure within 1 day (1-0.9=0.1 of 10 days)
 
 ## Dataset
 
