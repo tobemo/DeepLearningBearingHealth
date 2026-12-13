@@ -47,10 +47,10 @@ class BearingRULModule(LightningModule):
         :param input_dim: The number of input features per sample.
         :param horizon: The dataset horizon (days) to predict. Selects
             ``y_<horizon>`` and ``w_<horizon>`` from each batch.
-        :param num_trees: The number of trees in the forest backbone.
-        :param depth: The number of binary splits per tree.
-        :param tree_dim: The number of response channels per tree.
-        :param flatten_output: Whether the backbone flattens its tree outputs.
+        :param num_trees: The number of trees in the forest backbone. Defaults to ``128``.
+        :param depth: The number of binary splits per tree. Defaults to ``5``.
+        :param tree_dim: The number of response channels per tree. Defaults to ``1``.
+        :param flatten_output: Whether the backbone flattens its tree outputs. Defaults to ``False``.
         :param huber_delta: The transition point of the Huber loss. Defaults to ``1.0``.
         :param lr: The AdamW learning rate. Defaults to ``1e-3``.
         :param weight_decay: The AdamW weight decay. Defaults to ``0.0``.
@@ -148,6 +148,7 @@ class BearingRULModule(LightningModule):
         self.log("val/mae", self.val_mae, on_step=False, on_epoch=True, prog_bar=True)
 
         # log healthy vs faulty separately
+        # ! HC: the dataset hard-codes the healthy weight as 0.2
         is_faulty = batch[self.weight_key] != 0.2  #  ! HC
         is_healthy = batch[self.weight_key] == 0.2  # ! HC
         self.mae_faulty(preds[is_faulty], target[is_faulty])

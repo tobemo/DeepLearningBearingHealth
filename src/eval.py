@@ -1,3 +1,4 @@
+"""Hydra evaluation entry point: run a trained checkpoint on the configured split."""
 from typing import Any, Dict, List, Tuple
 
 import hydra
@@ -37,7 +38,7 @@ log = RankedLogger(__name__, rank_zero_only=True)
 
 @task_wrapper
 def evaluate(cfg: DictConfig) -> Tuple[Dict[str, Any], Dict[str, Any]]:
-    """Evaluates given checkpoint on a datamodule testset.
+    """Evaluate a given checkpoint with the trainer's test loop.
 
     This method is wrapped in optional @task_wrapper decorator, that controls the behavior during
     failure. Useful for multiruns, saving info about the crash, etc.

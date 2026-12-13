@@ -58,9 +58,11 @@ class BearingDataModule(LightningDataModule):
         """Initialize a `BearingDataModule`.
 
         :param fold: The fold used for the train/test split. Must be a key of :data:`FOLDS`.
-        :param batch_size: The batch size. Defaults to ``64``.
+        :param oversample: Whether to balance healthy and near-failure samples in
+            each dataset. Defaults to ``False``.
+        :param batch_size: The batch size. Defaults to ``1024``.
         :param num_workers: The number of dataloader workers. Defaults to ``0``.
-        :param pin_memory: Whether to pin memory. Defaults to ``False``.
+        :param pin_memory: Whether to pin memory. Defaults to ``True``.
         """
         super().__init__()
         self.save_hyperparameters()
@@ -103,12 +105,23 @@ class BearingDataModule(LightningDataModule):
         return ConcatDataset(datasets)
 
     def setup(self, stage: Optional[str] = None) -> None:
+        """Build the train and test datasets once, if they do not exist yet.
+
+        :param stage: Lightning stage name; unused because both splits are built
+            eagerly.
+        """
         if self.data_train is None:
             self.data_train = self._build_dataset(self.train_tests)
         if self.data_test is None:
             self.data_test = self._build_dataset(self.test_tests)
 
     def _dataloader(self, dataset: Dataset, shuffle: bool) -> DataLoader[Any]:
+        """Wrap a dataset in a ``DataLoader``.
+
+        :param dataset: The dataset to load.
+        :param shuffle: Whether to shuffle the samples each epoch.
+        :return: The configured dataloader.
+        """
         return DataLoader(
             dataset=dataset,
             batch_size=self.hparams.batch_size,
